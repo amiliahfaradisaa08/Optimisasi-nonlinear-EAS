@@ -1,38 +1,139 @@
 clc; clear;
 
 % =========================
-% Nilai variabel
-x = 0.3;     % koordinat x
-y = 0.0;     % koordinat y
+% 1) Batas kendala
+lb = [-2; -2];
+ub = [ 2;  2];
 
 % =========================
-% Fungsi bantu
-a = exp(-(x^2 + y^2));
-g = sin(4*x) + cos(8*y);
-
-% Fungsi objektif
-f = 2 + a*g;
+% 2) Titik awal (di dalam domain)
+X = [0.3; 0.0];   % [x; y]
 
 % =========================
-% Gradien analitik
-dfdx = a*(4*cos(4*x) - 2*x*g);
-dfdy = a*(-8*sin(8*y) - 2*y*g);
+% 3) Parameter optimisasi
+maxIter = 2000;
+tolGrad = 1e-8;
 
-% Vektor gradien
-grad_f = [dfdx; dfdy];
+% Parameter backtracking line search (Armijo untuk MAX)
+c   = 1e-4;
+rho = 0.5;
+
+fprintf('Iter |        x        |        y        |      x*y      |     f(x,y)     |  ||grad||\n');
+fprintf('-----+-----------------+-----------------+---------------+---------------+-----------\n');
+
+for k = 1:maxIter
+
+    x = X(1);
+    y = X(2);
+
+    % ===== komponen bantu
+    a = exp(-(x^2 + y^2));
+    g = sin(4*x) + cos(8*y);
+
+    % ===== fungsi objektif
+    f = 2 + a*g;
+
+    % ===== gradien analitik
+    dfdx = a*(4*cos(4*x) - 2*x*g);
+    dfdy = a*(-8*sin(8*y) - 2*y*g);
+    grad = [dfdx; dfdy];
+    gradNorm = norm(grad,2);
+
+    % tampilkan tiap 10 iter (dan iter 1)
+    if k == 1 || mod(k,10) == 0
+        fprintf('%4d | % .12f | % .12f | % .12f | % .12f | %.3e\n', ...
+            k, x, y, x*y, f, gradNorm);
+    end
+
+    % ===== kondisi berhenti
+    if gradNorm < tolGrad
+        break;   % <-- break ini VALID karena masih di dalam FOR
+    end
+
+    % ===== arah naik (maximize)
+    p = grad;
+
+    % ===== backtracking line search
+    alpha = 1.0;
+
+    while true
+        Xnew = X + alpha*p;
+
+        % proyeksi ke batas [-2,2]
+        Xnew = min(max(Xnew, lb), ub);
+
+        x2 = Xnew(1);
+        y2 = Xnew(2);
+
+        a2 = exp(-(x2^2 + y2^2));
+        g2 = sin(4*x2) + cos(8*y2);
+        f2 = 2 + a2*g2;
+
+        % Armijo untuk MAX: f2 >= f + c*alpha*||grad||^2
+        if f2 >= f + c*alpha*(grad.'*grad)
+            break;  % <-- break ini VALID karena di dalam WHILE
+        end
+
+        alpha = rho*alpha;
+
+        if alpha < 1e-12
+            break;  % <-- break ini juga VALID (masih dalam WHILE)
+        end
+    end
+
+    % ===== update
+    X = Xnew;
+
+end
 
 % =========================
-% Perkalian x dan y
-xy = x*y;
+% Hasil akhir
+x_opt = X(1);
+y_opt = X(2);
+
+a = exp(-(x_opt^2 + y_opt^2));
+g = sin(4*x_opt) + cos(8*y_opt);
+f_opt = 2 + a*g;
+
+% Gradien di titik akhir
+dfdx = a*(4*cos(4*x_opt) - 2*x_opt*g);
+dfdy = a*(-8*sin(8*y_opt) - 2*y_opt*g);
+grad_opt = [dfdx; dfdy];
 
 % =========================
-% Tampilkan hasil
-fprintf('Nilai x  = %.6f\n', x);
-fprintf('Nilai y  = %.6f\n', y);
-fprintf('Nilai xy = %.6f\n\n', xy);
+% Hessian di titik akhir
+fxx = a * ( -16*sin(4*x_opt) - 2*g - 16*x_opt*cos(4*x_opt) + 4*(x_opt^2)*g );
+fyy = a * ( -64*cos(8*y_opt) - 2*g + 32*y_opt*sin(8*y_opt) + 4*(y_opt^2)*g );
+fxy = a * (  16*x_opt*sin(8*y_opt) - 8*y_opt*cos(4*x_opt) + 4*x_opt*y_opt*g );
 
-fprintf('Nilai fungsi f(x,y) = %.6f\n\n', f);
+H = [fxx, fxy;
+     fxy, fyy];
 
-fprintf('Gradien f(x,y):\n');
-fprintf('df/dx = %.6e\n', dfdx);
-fprintf('df/dy = %.6e\n', dfdy);
+D = det(H);
+
+% =========================
+% Klasifikasi max/min/saddle
+if D > 0 && fxx < 0
+    tipe = 'MAKSIMUM lokal (Hessian negative definite)';
+elseif D > 0 && fxx > 0
+    tipe = 'MINIMUM lokal (Hessian positive definite)';
+elseif D < 0
+    tipe = 'DEFLECTION / SADDLE (Hessian indefinite)';
+else
+    tipe = 'TIDAK KONKLUSIF (det(H)=0)';
+end
+
+% =========================
+% Output ringkas
+fprintf('\n=== HASIL OPTIMISASI (Gradient Ascent) ===\n');
+fprintf('Iterasi berhenti: %d\n', k);
+fprintf('x*  = %.12f\n', x_opt);
+fprintf('y*  = %.12f\n', y_opt);
+fprintf('x*y = %.12f\n', x_opt*y_opt);
+fprintf('f(x*,y*) = %.12f\n', f_opt);
+fprintf('||grad|| = %.3e\n', norm(grad_opt));
+
+fprintf('\n=== Hessian di (x*,y*) ===\n');
+disp(H);
+fprintf('det(H) = %.6e\n', D);
+fprintf('Klasifikasi: %s\n', tipe);
