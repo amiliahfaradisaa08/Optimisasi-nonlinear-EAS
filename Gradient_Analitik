@@ -1,0 +1,38 @@
+clc; clear;
+
+% =========================
+% Nilai variabel
+x = 0.3;     % koordinat x
+y = 0.0;     % koordinat y
+
+% =========================
+% Fungsi bantu
+a = exp(-(x^2 + y^2));
+g = sin(4*x) + cos(8*y);
+
+% Fungsi objektif
+f = 2 + a*g;
+
+% =========================
+% Gradien analitik
+dfdx = a*(4*cos(4*x) - 2*x*g);
+dfdy = a*(-8*sin(8*y) - 2*y*g);
+
+% Vektor gradien
+grad_f = [dfdx; dfdy];
+
+% =========================
+% Perkalian x dan y
+xy = x*y;
+
+% =========================
+% Tampilkan hasil
+fprintf('Nilai x  = %.6f\n', x);
+fprintf('Nilai y  = %.6f\n', y);
+fprintf('Nilai xy = %.6f\n\n', xy);
+
+fprintf('Nilai fungsi f(x,y) = %.6f\n\n', f);
+
+fprintf('Gradien f(x,y):\n');
+fprintf('df/dx = %.6e\n', dfdx);
+fprintf('df/dy = %.6e\n', dfdy);
